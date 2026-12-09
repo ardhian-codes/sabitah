@@ -33,7 +33,7 @@ header{flex-wrap:wrap}header .row{margin:0;gap:6px}.badge{background:var(--orang
 .bubble{background:var(--cream);border-radius:20px 20px 20px 4px;padding:8px 16px;margin:4px 0}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:-18px;padding:0 10px}.stats div{background:var(--cream);border-radius:18px;padding:10px;text-align:center;box-shadow:0 6px 18px #0002;font-size:.85rem}.stats b{display:block;font:800 1.6rem 'Baloo 2';color:var(--orange)}
 .search{border-radius:99px;margin-top:18px}.post img{width:100%;border-radius:14px}.post p{white-space:pre-wrap}
-.polaroid{color:#514B4A}
+.polaroid{color:#514B4A;padding-bottom:22px}
 #toast{position:fixed;top:12px;left:16px;right:16px;max-width:420px;margin:auto;z-index:6;background:var(--orange);color:#fff}
 @media(min-width:640px){.street{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:no-preference){#view{animation:in .3s}@keyframes in{from{opacity:0;transform:translateX(14px)}}}
@@ -97,7 +97,6 @@ h1{font-size:2.1rem}
 /* ===== PENGATURAN: ubah di sini ===== */
 const firebaseConfig={apiKey:"AIzaSyBbKFa8QrluUTsOOjsAjU9mWbYA0WxSH1M",authDomain:"our-world-de148.firebaseapp.com",databaseURL:"https://our-world-de148-default-rtdb.firebaseio.com",projectId:"our-world-de148",storageBucket:"our-world-de148.firebasestorage.app",messagingSenderId:"700721203938",appId:"1:700721203938:web:5f9f2da0dc9b4b7b64ecbb",measurementId:"G-Y99BNH0V0M"};
 const PHOTO_COUNT=6, SONG_COUNT=4, USE_STORAGE=false;
-const CAPTIONS=["Caption foto 1","Caption foto 2"]; // urut sesuai nomor foto
 const USERS={QGq0NsFDdsaLFp6wakmf9fR7LSN2:{name:"Jace Harley",icon:"🐰",role:"Visitor"},c6z95AYCtWZv542BVasxnuw6b6k1:{name:"Raka Ardhian Nugraha",icon:"🦊",role:"Creator"}};
 
 /* ===== Helper ===== */
@@ -205,8 +204,8 @@ function files(){const list=el("div",{},p("Membuka arsip…")),title=el("input",
 
 /* ===== Gallery ===== */
 function gallery(){const grid=el("div",{className:"grid"}),urls=[];
- const show=i=>{i=(i+PHOTO_COUNT)%PHOTO_COUNT;$("box").hidden=false;$("box").replaceChildren(el("img",{src:urls[i]||"",alt:CAPTIONS[i]||`Foto ${i+1}`}),p(CAPTIONS[i]||`Foto ${i+1}`),row(btn("‹",()=>show(i-1)),btn("Tutup",()=>$("box").hidden=true),btn("›",()=>show(i+1))))};
- for(let i=0;i<PHOTO_COUNT;i++){const img=el("img",{alt:`Foto ${i+1}`,loading:"lazy"}),cap=el("div",{className:"hand",textContent:CAPTIONS[i]||`Foto ${i+1}`});grid.append(el("button",{className:"polaroid",onclick:()=>show(i)},img,cap));
+ const show=i=>{i=(i+PHOTO_COUNT)%PHOTO_COUNT;$("box").hidden=false;$("box").replaceChildren(el("img",{src:urls[i]||"",alt:`Foto ${i+1}`}),row(btn("‹",()=>show(i-1)),btn("Tutup",()=>$("box").hidden=true),btn("›",()=>show(i+1))))};
+ for(let i=0;i<PHOTO_COUNT;i++){const img=el("img",{alt:`Foto ${i+1}`,loading:"lazy"}),cap=el("div",{className:"hand"});grid.append(el("button",{className:"polaroid",onclick:()=>show(i)},img,cap));
   const missing=()=>cap.textContent=`foto${i+1}.jpg belum ada`;img.onerror=missing;media(`images/foto${i+1}.jpg`).then(u=>img.src=urls[i]=u).catch(missing)}
  go("Gallery","Barang bukti kenangan.",PHOTO_COUNT?grid:p("Belum ada foto."))}
 
