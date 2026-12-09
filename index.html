@@ -148,4 +148,4 @@ else{
   if(!sessionStorage.getItem("visit"+uid)){sessionStorage.setItem("visit"+uid,1);db.ref("visits/"+uid).transaction(n=>(n||0)+1).then(lobby).catch(fail)}
  });
 }
-</script></body></html
+</script></body></html>
