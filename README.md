@@ -1,4 +1,3 @@
-# sabitah
 # The Little Chaos
 Kompleks virtual kecil untuk dua penghuni: Jace Harley (Visitor 🐰) dan Raka Ardhian Nugraha (Creator 🦊).
 
@@ -64,3 +63,11 @@ service firebase.storage {
 }
 ```
 Link unduhan yang sudah dibuat tetap bisa dibuka oleh siapa pun yang mendapat link itu.
+
+## Dashboard, kabar, dan surat
+- **Raka (Creator):** Studio untuk kirim teks/foto, pin, hapus, lihat reaksi dan status sudah dilihat, hapus surat.
+- **Jace (Visitor):** menerima notifikasi, memberi reaksi, membalas dengan pesan atau surat.
+- Foto dari Studio dikecilkan lalu disimpan di Realtime Database (privat sesuai rules, tanpa Storage).
+- Notifikasi hanya muncul selama web masih terbuka. Di sebagian HP hanya tampil banner di dalam web. Push saat web tertutup butuh Cloud Messaging dan server.
+- Sampul dashboard memakai `assets/images/foto1.jpg`.
+- Setelah update, **Publish ulang** `database.rules.json`.
