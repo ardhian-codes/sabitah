@@ -26,15 +26,24 @@ input,textarea{width:100%;margin:5px 0}.row{display:flex;flex-wrap:wrap;gap:10px
 #player{position:fixed;bottom:0;left:0;right:0;background:var(--lilac);padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:2}
 #player div{display:flex;gap:8px;align-items:center;max-width:730px;margin:auto}#player input{flex:1;min-width:0;padding:0}
 #box{position:fixed;inset:0;background:#302b2aee;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;color:#fff}#box img{max-width:100%;max-height:70vh}
+:root[data-theme=dark]{--sky:#222a3b;--lilac:#3c4260;--cream:#2d3347;--ink:#f1ebe5;--brown:#a77a68}
+body.visitor{--orange:#6f86ad}
+header{flex-wrap:wrap}header .row{margin:0;gap:6px}.badge{background:var(--orange);color:#fff;border-radius:20px;padding:0 7px;margin-left:4px}
+.cover{border-radius:28px;min-height:210px;padding:20px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;background:linear-gradient(135deg,var(--lilac),var(--orange));background-size:cover;background-position:center}
+.bubble{background:var(--cream);border-radius:20px 20px 20px 4px;padding:8px 16px;margin:4px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:-18px;padding:0 10px}.stats div{background:var(--cream);border-radius:18px;padding:10px;text-align:center;box-shadow:0 6px 18px #0002;font-size:.85rem}.stats b{display:block;font:800 1.6rem 'Baloo 2';color:var(--orange)}
+.search{border-radius:99px;margin-top:18px}.post img{width:100%;border-radius:14px}.post p{white-space:pre-wrap}
+.polaroid{color:#514B4A}
+#toast{position:fixed;top:12px;left:16px;right:16px;max-width:420px;margin:auto;z-index:6;background:var(--orange);color:#fff}
 @media(min-width:640px){.street{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:no-preference){#view{animation:in .3s}@keyframes in{from{opacity:0;transform:translateX(14px)}}}
 </style></head><body>
 <main id="loading">Membuka gerbang kompleks…</main>
 <main id="login" hidden><h1>The Little Chaos</h1><p class="hand">🦊 🐰 Cuma dua penghuni yang punya kunci.</p>
 <form class="card" id="form"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="pass" type="password" required autocomplete="current-password"></label><button>Masuk</button><p id="err" role="alert"></p></form></main>
-<div id="app" hidden><header><strong id="who"></strong><div><button id="home">🏘️ Lobi</button> <button id="out">Keluar</button></div></header><main id="view"></main>
+<div id="app" hidden><header><strong id="who"></strong><div class="row"><button id="home" aria-label="Lobi">🏘️</button><button id="bell" aria-label="Notifikasi">🔔<span class="badge" id="nb" hidden></span></button><button id="mail" aria-label="Surat">✉️<span class="badge" id="nm" hidden></span></button><button id="theme" aria-label="Ganti tema">🌓</button><button id="out">Keluar</button></div></header><main id="view"></main>
 <div id="player"><div><strong id="track">Belum ada lagu</strong></div><div><button id="prev" aria-label="Sebelumnya">⏮</button><button id="play" aria-label="Putar atau jeda">▶</button><button id="next" aria-label="Berikutnya">⏭</button><input id="seek" type="range" value="0" aria-label="Progres"><input id="vol" type="range" max="1" step=".05" value=".7" aria-label="Volume" style="max-width:70px"></div></div></div>
-<div id="box" hidden></div>
+<div id="box" hidden></div><button id="toast" hidden></button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -60,12 +69,45 @@ const addWin=g=>db.ref(`scores/${uid}/${g}`).transaction(n=>(n||0)+1).catch(fail
 
 /* ===== Navigasi ===== */
 function go(title,hint,...kids){clearTimeout(timer);$("view").replaceChildren(el("h1",{textContent:title}),el("p",{className:"hand",textContent:hint}),...kids);scrollTo(0,0)}
-function lobby(){
- const stats=p("Menghitung kunjungan…"),v=db.ref("visits");
- v.once("value").then(s=>stats.textContent=Object.entries(USERS).map(([id,u])=>`${u.icon} ${(s.val()||{})[id]||0}× mampir`).join("   ")).catch(()=>stats.textContent="Statistik belum bisa dimuat.");
+/* ===== Dashboard, kabar & surat ===== */
+let S,refs=[],query="",page="";
+const isCreator=()=>me.role==="Creator", other=()=>Object.keys(USERS).find(k=>k!==uid), when=t=>new Date(t).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
+const unread=k=>Object.values(S[k]).filter(x=>(k==="posts"?!isCreator():x.from!==uid)&&x.at>(S.seen[uid]?.[k]||0)).length;
+function listen(){S={posts:{},letters:{},reactions:{},seen:{},visits:{}};
+ refs=Object.keys(S).map(k=>{const r=db.ref(k);let first=true;r.on("value",s=>{const old=S[k];S[k]=s.val()||{};
+  if(!first&&(k==="letters"||(k==="posts"&&!isCreator())))Object.entries(S[k]).filter(([id,x])=>!old[id]&&x.from!==uid).forEach(()=>notify(k));
+  first=false;refresh()},fail);return r})}
+function notify(k){const t=k==="posts"?"Ada kabar baru dari Raka":`Surat baru dari ${USERS[other()].name}`;$("toast").textContent=t;$("toast").hidden=false;$("toast").onclick=()=>{$("toast").hidden=true;k==="posts"?inbox():letters()};beep(880);try{if(Notification.permission==="granted")new Notification("The Little Chaos",{body:t})}catch(e){}}
+const mark=k=>db.ref(`seen/${uid}/${k}`).set(Date.now()).catch(fail);
+function postCard([id,x]){const mine=S.reactions[id]||{},c=card(el("small",{textContent:`${x.pin?"📌 ":""}${x.type}, ${when(x.at)}`}),p(x.text));c.classList.add("post");
+ if(x.img)c.append(el("img",{src:x.img,alt:"Foto kiriman Raka"}));
+ if(isCreator())c.append(p(`${Object.values(mine).join(" ")||"Belum ada reaksi"}. ${(S.seen[other()]?.posts||0)>=x.at?"Sudah dilihat Jace.":"Belum dilihat."}`),row(btn(x.pin?"Lepas pin":"Pin",()=>db.ref(`posts/${id}/pin`).set(!x.pin).catch(fail)),btn("Hapus",()=>confirm("Hapus kiriman?")&&db.ref("posts/"+id).remove().catch(fail))));
+ else c.append(row(...["😂","🥹","👀","🥕"].map(r=>btn(r,()=>db.ref(`reactions/${id}/${uid}`).set(r).catch(fail),{ariaPressed:mine[uid]===r,style:mine[uid]===r?"background:var(--lilac)":""})),btn("Balas",()=>letters("Balasan: "+x.text.slice(0,60)))));
+ return c}
+function refresh(){if(!S||!me)return;for(const[k,i]of[["posts","nb"],["letters","nm"]]){const n=unread(k);$(i).hidden=!n;$(i).textContent=n}
+ const f=$("feed");if(f){const d=Object.entries(S.posts).filter(([,x])=>x.text.toLowerCase().includes(query)).sort((a,b)=>!!b[1].pin-!!a[1].pin||b[1].at-a[1].at);f.replaceChildren(...(d.length?d.map(postCard):[p(isCreator()?"Belum ada kiriman. Buka Studio.":"Belum ada kabar. Cek lagi nanti.")]))}
+ const st=$("stats");if(st)st.replaceChildren(...[[Object.keys(S.posts).length,"kabar"],[Object.keys(S.letters).length,"surat"],[S.visits[other()]||0,"mampirnya "+USERS[other()].name.split(" ")[0]]].map(([n,l])=>el("div",{},el("b",{textContent:n}),l)));
+ const m=$("letterlist");if(m){const d=Object.entries(S.letters).sort((a,b)=>b[1].at-a[1].at);m.replaceChildren(...(d.length?d.map(([id,x])=>{const c=card(el("small",{textContent:`${x.kind} dari ${USERS[x.from]?.name}, ${when(x.at)}`}),el("h3",{textContent:x.title}),el("div",{className:"note",textContent:x.text}));if(isCreator())c.append(btn("Hapus",()=>confirm("Hapus surat?")&&db.ref("letters/"+id).remove().catch(fail)));return c}):[p("Kotak surat masih kosong.")]))}}
+function lobby(){page="lobby";
  const rooms=[["🕹️","Arcade",arcade],["🗂️","The Files",files],["📷","Gallery",gallery],["☕","Café",cafe],["🎬","Cinema",cinema],["🧦","Lost & Found",lost]];
- go("The Little Chaos",`Halo, ${me.name}. Mau bikin ribut di mana?`,stats,el("div",{className:"street"},...rooms.map(([i,n,f])=>el("button",{className:"house",onclick:f},el("span",{textContent:i}),n))));
-}
+ const cover=el("div",{className:"cover"},el("div",{className:"bubble hand",textContent:isCreator()?"Pak Wali, warga menunggu kabar.":"Ada yang berisik di kompleks?"}),el("div",{className:"bubble",textContent:`Halo, ${me.name}`}));
+ media("images/foto1.jpg").then(u=>cover.style.backgroundImage=`url("${u}")`).catch(()=>{});
+ const search=el("input",{className:"search",placeholder:"Cari kabar…",value:query,oninput:e=>{query=e.target.value.toLowerCase();refresh()}});
+ go(isCreator()?"Ruang Kendali":"Kompleksmu",isCreator()?"Kamu yang pegang kunci kota.":"Surat, kabar, dan kekacauan kecil.",cover,el("div",{className:"stats",id:"stats"}),
+  row(...(isCreator()?[btn("✏️ Studio kiriman",studio),btn("✉️ Kotak surat",()=>letters())]:[btn("✉️ Kirim surat",()=>letters()),btn("Aktifkan notifikasi",()=>{try{Notification.requestPermission()}catch(e){alert("Browser ini belum mendukung.")}})])),
+  el("div",{className:"street"},...rooms.map(([i,n,f])=>el("button",{className:"house",onclick:()=>{page=n;f()}},el("span",{textContent:i}),n))),search,el("div",{id:"feed"}));refresh()}
+function inbox(){go("Papan Kabar","Semua kiriman dari Raka.",el("div",{id:"feed"}));query="";refresh();if(!isCreator())mark("posts")}
+function studio(){const type=el("select",{},...["Kabar","Foto","Pengumuman","Pertanyaan","Rekomendasi","Random"].map(t=>el("option",{textContent:t}))),text=el("textarea",{rows:4,maxLength:5000,placeholder:"Mau bilang apa?"}),file=el("input",{type:"file",accept:"image/*"}),pin=el("input",{type:"checkbox",style:"width:auto"});
+ const send=btn("Kirim ke Jace",async()=>{if(!text.value.trim())return alert("Tulis dulu isinya.");send.disabled=true;
+  try{const x={type:type.value,text:text.value,pin:pin.checked,at:Date.now()};if(file.files[0])x.img=await shrink(file.files[0]);await db.ref("posts").push(x);inbox()}catch(e){send.disabled=false;alert("Gagal mengirim. Cek rules, atau coba foto lain.")}});
+ go("Studio","Khusus kreator.",card(type,text,file,el("label",{},pin," Pin di atas"),row(send)))}
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,900/Math.max(b.width,b.height)),c=el("canvas",{width:b.width*k,height:b.height*k});c.getContext("2d").drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.7)}
+function letters(subject=""){const kind=el("select",{},el("option",{textContent:"Pesan"}),el("option",{textContent:"Surat"})),title=el("input",{placeholder:"Judul",maxLength:100,value:subject}),text=el("textarea",{rows:5,maxLength:10000,placeholder:"Tulis di sini"});
+ go("Kotak Surat",`Untuk ${USERS[other()].name}.`,card(kind,title,text,btn("Kirim",()=>{if(!text.value.trim())return alert("Isi suratnya masih kosong.");db.ref("letters").push({from:uid,kind:kind.value,title:title.value||"Tanpa judul",text:text.value,at:Date.now()}).then(()=>{title.value=text.value="";alert("Terkirim.")}).catch(fail)})),el("div",{id:"letterlist"}));refresh();mark("letters")}
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("theme",t)}catch(e){}}
+let saved;try{saved=localStorage.getItem("theme")}catch(e){}
+setTheme(saved||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 
 /* ===== Arcade ===== */
 function arcade(){go("Arcade","Kalah itu bagian dari hiburan.",row(...[["Tic Tac Toe",ttt],["Memory Match",memory],["Suit",rps],["Tebak Angka",guess],["Kuis Kilat",()=>quiz()],["Tes Refleks",reaction]].map(([n,f])=>btn(n,f))),records())}
@@ -140,12 +182,12 @@ if(firebaseConfig.apiKey.startsWith("ISI_")){screen("login");$("err").textConten
 else{
  firebase.initializeApp(firebaseConfig);const auth=firebase.auth();db=firebase.database();st=firebase.storage();
  $("form").onsubmit=e=>{e.preventDefault();$("err").textContent="Mengecek kunci…";auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(x=>$("err").textContent=x.code==="auth/network-request-failed"?"Tidak ada koneksi.":x.code==="auth/too-many-requests"?"Terlalu banyak percobaan. Tunggu sebentar.":"Email atau password salah.")};
- $("out").onclick=()=>auth.signOut();$("home").onclick=lobby;
+ $("out").onclick=()=>auth.signOut();$("home").onclick=lobby;$("bell").onclick=inbox;$("mail").onclick=()=>letters();
  auth.onAuthStateChanged(user=>{
-  if(!user){clearTimeout(timer);audio.pause();audio.removeAttribute("src");$("view").replaceChildren();$("box").hidden=true;return screen("login")}
+  if(!user){refs.forEach(r=>r.off());refs=[];S=me=null;$("toast").hidden=true;clearTimeout(timer);audio.pause();audio.removeAttribute("src");$("view").replaceChildren();$("box").hidden=true;return screen("login")}
   if(!USERS[user.uid]){auth.signOut();$("err").textContent="Akun ini bukan penghuni.";return}
-  uid=user.uid;me=USERS[uid];$("form").reset();$("err").textContent="";$("who").textContent=`${me.icon} ${me.name} (${me.role})`;screen("app");lobby();
-  if(!sessionStorage.getItem("visit"+uid)){sessionStorage.setItem("visit"+uid,1);db.ref("visits/"+uid).transaction(n=>(n||0)+1).then(lobby).catch(fail)}
+  uid=user.uid;me=USERS[uid];$("form").reset();$("err").textContent="";$("who").textContent=`${me.icon} ${me.name} (${me.role})`;document.body.className=me.role.toLowerCase();screen("app");listen();lobby();
+  if(!sessionStorage.getItem("visit"+uid)){sessionStorage.setItem("visit"+uid,1);db.ref("visits/"+uid).transaction(n=>(n||0)+1).catch(fail)}
  });
 }
 </script></body></html>
